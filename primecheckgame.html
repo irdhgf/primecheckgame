@@ -14,7 +14,7 @@
             --grid-bg: #ffffff;
             --correct-color: #2196f3; /* 파란색 (정답 배경) */
             --incorrect-color: #f44336; /* 빨강 (오답 배경) */
-            /* 테두리 색상 변수는 이제 각 클래스 내부에서 직접 설정됩니다. */
+            --heart-color: #f44336; /* 하트 기본 색상 */
         }
 
         body {
@@ -108,6 +108,25 @@
             font-weight: bold;
             color: var(--secondary-color);
         }
+
+        /* 남은 기회 스타일 */
+        #tries-display {
+            font-size: 1.6em; /* 하트를 크게 표시 */
+            line-height: 1.2;
+            margin-top: 10px;
+            text-align: center;
+            width: 100%;
+        }
+
+        .heart {
+            color: var(--heart-color);
+            transition: color 0.3s ease-in-out;
+        }
+
+        .heart.lost {
+            color: #ccc; /* 기회를 잃었을 때 하트 색상 */
+        }
+
 
         #start-button {
             padding: 10px 25px;
@@ -273,6 +292,8 @@
                 <!-- 변경됨: 줄바꿈 적용 --><p>소수 현황: <span id="prime-status">0 / 0개<br>(0개 남음)</span></p>
                 <p>남은 시간: <span id="timer">60</span>초</p>
             </div>
+            
+            <!-- 남은 기회 표시 영역 추가 --><div id="tries-display">남은 기회: <span id="tries-hearts"></span></div>
 
             <button id="start-button">게임 시작</button>
 
@@ -344,10 +365,12 @@
         const ROUND_TIME = 60; // 60초
         const MAX_ROUND_LIMIT = 20; // 게임이 끝없이 이어지는 것을 방지하기 위한 최대 라운드 (1~2000 범위)
         const TARGET_PRIME_COUNT = 5; // 라운드별 소수의 고정 개수
+        const MAX_TRIES = 5; // 최대 오답 기회 (하트 5개)
         
         let currentRound = 0; // 0부터 시작: 라운드 1
         let score = 0;
         let timeRemaining = ROUND_TIME;
+        let triesRemaining = MAX_TRIES; // 추가된 변수: 남은 기회
         let gameInterval;
         let isGameRunning = false;
         let numbersOnGrid = [];
@@ -362,6 +385,7 @@
         const startButton = document.getElementById('start-button');
         const messageElement = document.getElementById('message');
         const primeStatusElement = document.getElementById('prime-status'); 
+        const triesHeartsElement = document.getElementById('tries-hearts'); // 추가된 DOM 요소
 
         // --- 게임 로직 함수 ---
 
@@ -394,6 +418,23 @@
             // 형식: (맞춘 개수) / (총 소수 개수)개<br>(남은 개수)개 남음
             primeStatusElement.innerHTML = `${correctPrimesPicked} / ${totalPrimesInGrid}개<br>(${remaining}개 남음)`;
         }
+
+        /**
+         * 남은 기회(하트) UI를 업데이트합니다.
+         */
+        function updateTriesDisplay() {
+            let heartsHtml = '';
+            for (let i = 0; i < MAX_TRIES; i++) {
+                // 남은 기회보다 작거나 같으면 꽉 찬 하트 (❤️), 아니면 잃은 하트 (🤍 또는 회색 하트)
+                const heartClass = (i < triesRemaining) ? 'heart' : 'heart lost';
+                // 최대 기회보다 많이 남았을 경우 빨간 하트로 표시 (예: 6개 남아도 5개 하트만 표시)
+                if (i < MAX_TRIES) {
+                    heartsHtml += `<span class="${heartClass}">❤</span>`; 
+                }
+            }
+            triesHeartsElement.innerHTML = heartsHtml;
+        }
+
 
         /**
          * 그리드를 초기화하고 새로운 숫자를 채웁니다.
@@ -487,20 +528,32 @@
 
                 // 모든 소수를 찾았는지 확인하여 라운드 조기 종료 및 통과
                 if (correctPrimesPicked === totalPrimesInGrid) {
+                    // 라운드 통과 시 기회 1개 보너스 (선택 사항)
+                    // triesRemaining++;
+                    // updateTriesDisplay(); 
                     setTimeout(() => endRound(true), 100); 
                     return;
                 }
 
             } else {
-                // 오답 (합성수 또는 1): 1점 감점
+                // 오답 (합성수 또는 1): 1점 감점 및 기회 감소
                 score -= 1; 
+                triesRemaining--; // 기회 1 감소
+                updateTriesDisplay(); // 기회 UI 업데이트
+
                 cell.classList.add('incorrect', 'checked');
                 
                 // 소인수분해 정보 가져오기
                 const factorization = getPrimeFactors(number);
                 
-                // 메시지에 소인수분해 정보 포함
-                showMessage(`❌ 오답입니다. (-1점) | 소인수분해: ${factorization}`, '#f44336');
+                // 메시지에 소인수분해 정보 포함 (줄 바꿈 <br> 추가)
+                showMessage(`❌ 오답입니다. (-1점, 기회 1 감소) <br> 소인수분해: ${factorization}`, '#f44336');
+                
+                // 기회가 0이 되면 게임 오버
+                if (triesRemaining <= 0) {
+                    setTimeout(() => endRound(false, 'tries'), 100); 
+                    return;
+                }
             }
 
             scoreElement.textContent = score;
@@ -524,7 +577,7 @@
                 }
 
                 if (timeRemaining <= 0) {
-                    endRound(false); // 시간 초과로 종료 (실패) 
+                    endRound(false, 'time'); // 시간 초과로 종료 (실패) 
                 }
             }, 1000);
         }
@@ -538,6 +591,10 @@
             startButton.textContent = `라운드 ${currentRound + 1} 진행 중...`;
             startButton.disabled = true;
 
+            // 기회 초기화 및 UI 업데이트 (초기화 로직 제거 - 누적 이월)
+            // triesRemaining = MAX_TRIES; // <-- 이 줄을 제거하여 기회 누적
+            updateTriesDisplay(); // 현재 남은 기회 UI 업데이트
+
             generateGrid();
             startTimer();
         }
@@ -545,8 +602,9 @@
         /**
          * 라운드를 종료하고 다음 라운드를 준비하거나 게임을 종료합니다.
          * @param {boolean} earlyCompletion 소수를 모두 찾아 일찍 종료되었는지 여부
+         * @param {string} failReason 실패 원인 ('time', 'tries' 등)
          */
-        function endRound(earlyCompletion = false) {
+        function endRound(earlyCompletion = false, failReason = '') {
             isGameRunning = false;
             clearInterval(gameInterval);
             
@@ -583,9 +641,15 @@
                     endGame(true);
                 }
             } else {
-                // 라운드 통과 조건 미충족 (시간 초과 또는 미달)
-                const message = `❌ 라운드 ${roundNumber} 실패! 제한 시간 내에 소수를 ${totalPrimes}개 중 ${correctPicks}개만 찾았습니다.`;
-                showMessage(message, '#f44336'); // 빨간색 (실패)
+                // 라운드 통과 조건 미충족 (시간 초과 또는 기회 소진)
+                let failMessage;
+                if (failReason === 'tries') {
+                    failMessage = `❌ 라운드 ${roundNumber} 실패! 오답 기회를 모두 소진했습니다.`;
+                } else {
+                    failMessage = `❌ 라운드 ${roundNumber} 실패! 제한 시간 내에 소수를 ${totalPrimes}개 중 ${correctPicks}개만 찾았습니다.`;
+                }
+
+                showMessage(failMessage, '#f44336'); // 빨간색 (실패)
                 
                 // 게임 전체 종료 및 리셋
                 endGame(false);
@@ -622,6 +686,10 @@
             score = 0;
             scoreElement.textContent = 0;
             generateGrid(); // 그리드 초기화 (라운드 1 준비)
+            
+            // 기회 UI 초기화 (전체 게임이 재시작될 때만 초기화)
+            triesRemaining = MAX_TRIES;
+            updateTriesDisplay();
         }
 
         /**
@@ -630,7 +698,8 @@
          * @param {string} color 메시지 색상
          */
         function showMessage(text, color) {
-            messageElement.textContent = text;
+            // HTML 줄 바꿈을 사용하기 위해 innerHTML로 변경
+            messageElement.innerHTML = text;
             messageElement.style.color = color;
         }
 
@@ -651,6 +720,8 @@
             generateGrid(); 
             timerElement.textContent = ROUND_TIME;
             scoreElement.textContent = score;
+            triesRemaining = MAX_TRIES; // 기회 초기화 (최초 1회)
+            updateTriesDisplay(); // 기회 UI 초기 표시
         };
     </script>
 </body>
