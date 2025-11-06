@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>대학전쟁 - 소수 체크 게임</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
+
+        :root {
+            --primary-color: #3f51b5; /* 인디고 */
+            --secondary-color: #ff9800; /* 주황 */
+            --background-color: #e8eaf6; /* 연한 인디고 배경 */
+            --grid-bg: #ffffff;
+            --correct-color: #2196f3; /* 파란색 (정답 배경) */
+            --incorrect-color: #f44336; /* 빨강 (오답 배경) */
+            /* 테두리 색상 변수는 이제 각 클래스 내부에서 직접 설정됩니다. */
+        }
+
+        body {
+            font-family: 'Jua', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            background-color: var(--background-color);
+            margin: 0;
+            padding: 20px;
+        }
+        
+        /* 2단 레이아웃을 위한 메인 컨테이너 */
+        .main-layout {
+            display: flex;
+            gap: 30px;
+            width: 100%;
+            max-width: 1000px; /* 최대 너비 확장 */
+            margin-top: 20px;
+        }
+
+        /* 왼쪽 정보 패널 컬럼 */
+        .info-column {
+            flex: 0 0 350px; /* 정보 영역 고정 너비 */
+            min-width: 300px;
+            background: var(--grid-bg);
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+            border: 4px solid var(--primary-color);
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* 제작자 정보 스타일 */
+        #credits {
+            font-size: 0.8em;
+            color: #777;
+            margin-bottom: 15px;
+            align-self: flex-start; /* 왼쪽 정렬 */
+        }
+
+        /* 오른쪽 게임 그리드 컬럼 */
+        .game-column {
+            flex: 1; /* 남은 공간 모두 차지 */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: var(--grid-bg);
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+            border: 4px solid var(--primary-color);
+        }
+
+        h1 {
+            color: var(--primary-color);
+            margin-bottom: 25px;
+            font-size: 2em;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.1);
+            width: 100%; /* 제목도 왼쪽 정렬을 위해 너비 확보 */
+        }
+
+        .info-panel {
+            margin-bottom: 25px;
+            padding: 15px 20px;
+            background: #f1f2f8;
+            border-radius: 10px;
+            border: 1px solid #c5cae9;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-around;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .info-panel p {
+            margin: 0;
+            font-size: 1.1em;
+            color: #333;
+            flex-basis: 45%; 
+            text-align: left;
+            line-height: 1.4; /* 두 줄 표시를 위해 줄 간격 조정 */
+        }
+
+        .info-panel span {
+            font-weight: bold;
+            color: var(--secondary-color);
+        }
+
+        #start-button {
+            padding: 10px 25px;
+            font-size: 1.2em;
+            cursor: pointer;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            margin-top: 15px;
+            box-shadow: 0 4px 0 var(--primary-color), 0 5px 10px rgba(0, 0, 0, 0.3);
+            transition: all 0.1s ease;
+            width: 100%;
+        }
+
+        #start-button:hover:not(:disabled) {
+            background-color: #3949ab;
+        }
+        
+        #start-button:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 var(--primary-color), 0 2px 5px rgba(0, 0, 0, 0.3);
+        }
+
+        #start-button:disabled {
+            background-color: #999;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+
+        .game-grid {
+            /* flex: 1; */
+            width: 100%; /* 부모 컬럼에 맞춤 */
+            display: grid;
+            grid-template-columns: repeat(5, 1fr); /* 5x5 그리드 */
+            gap: 8px;
+            margin: auto; /* 가운데 정렬 */
+            max-width: 450px; /* 그리드 최대 크기 제한 */
+            aspect-ratio: 1 / 1; /* 1:1 비율 유지 */
+        }
+
+        .cell {
+            background-color: #eeeeee;
+            border: 3px solid #bdbdbd;
+            height: auto; /* 높이 자동 조절 */
+            padding: 5px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.6em;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.15s ease;
+            user-select: none;
+            color: #333;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .cell:hover:not(.checked) {
+            background-color: #e0e0e0;
+            transform: scale(1.03);
+            border-color: var(--secondary-color);
+        }
+
+        .cell.checked {
+            cursor: default;
+            opacity: 0.9;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .cell.correct {
+            background-color: var(--correct-color); /* 정답 (소수): 파란색 배경 */
+            color: white;
+            border-color: #1976d2; /* 파란색 테두리 */
+            animation: pulse 0.3s ease-in-out;
+        }
+
+        .cell.incorrect {
+            background-color: var(--incorrect-color); /* 오답 (합성수): 빨강색 배경 */
+            color: white;
+            border-color: #c62828; /* 빨강색 테두리 */
+            animation: shake 0.3s ease-in-out;
+        }
+
+        .message {
+            margin-top: 20px;
+            padding: 10px;
+            min-height: 20px;
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #2196f3;
+            width: 100%;
+        }
+
+        /* 애니메이션 */
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-5px); }
+            40%, 80% { transform: translateX(5px); }
+        }
+
+        /* 모바일 반응형: 화면 너비가 900px 이하일 때 수직으로 쌓음 */
+        @media (max-width: 900px) {
+            .main-layout {
+                flex-direction: column; 
+                gap: 20px;
+                max-width: 550px; 
+            }
+            .info-column, .game-column {
+                flex: none; 
+                width: 100%;
+            }
+            .info-column {
+                min-width: unset;
+                order: -1; /* 정보를 상단에 배치 */
+            }
+            .game-grid {
+                max-width: 100%;
+            }
+        }
+        
+        @media (max-width: 600px) {
+            .info-column, .game-column {
+                padding: 20px;
+            }
+            .cell {
+                font-size: 1.2em;
+            }
+            .info-panel p {
+                flex-basis: 100%;
+                text-align: center;
+            }
+            h1 {
+                font-size: 1.8em;
+            }
+            #start-button {
+                font-size: 1em;
+                padding: 8px 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="main-layout">
+        
+        <!-- 왼쪽 정보 패널 컬럼 --><div class="info-column">
+            <!-- 제작자 정보 추가 -->
+            <div id="credits">만든사람 : 인지중학교 교사 조현일</div>
+            <h1>소수 체크 게임 🧐</h1>
+            
+            <div class="info-panel">
+                <!-- 변경됨: 줄바꿈 적용 --><p>현재 범위: <span id="range-display">1 ~ 100<br>(라운드 1)</span></p>
+                <p>점수: <span id="score">0</span>점</p>
+                <!-- 변경됨: 줄바꿈 적용 --><p>소수 현황: <span id="prime-status">0 / 0개<br>(0개 남음)</span></p>
+                <p>남은 시간: <span id="timer">60</span>초</p>
+            </div>
+
+            <button id="start-button">게임 시작</button>
+
+            <!-- 메시지 창 --><div id="message" class="message">게임을 시작해 보세요!</div>
+        </div>
+        
+        <!-- 오른쪽 게임 그리드 컬럼 --><div class="game-column">
+            <!-- 게임판: 5x5 그리드 --><div class="game-grid" id="game-grid">
+                <!-- JavaScript로 숫자 셀이 여기에 추가됩니다. --></div>
+        </div>
+    </div>
+
+    <script>
+        // --- 소수 판별 함수 ---
+        /**
+         * 주어진 숫자가 소수인지 판별합니다.
+         * @param {number} num 확인할 숫자
+         * @returns {boolean} 소수이면 true, 아니면 false
+         */
+        function isPrime(num) {
+            if (num <= 1) return false;
+            // 제곱근까지만 확인하여 효율성을 높입니다.
+            for (let i = 2; i * i <= num; i++) {
+                if (num % i === 0) return false;
+            }
+            return true;
+        }
+
+        /**
+         * 주어진 숫자의 소인수분해 결과를 문자열로 반환합니다.
+         * @param {number} num 소인수분해할 숫자
+         * @returns {string} 예: "24 = 2 x 2 x 2 x 3"
+         */
+        function getPrimeFactors(num) {
+            if (num <= 1) return `${num}은 소수도 합성수도 아닙니다.`;
+            if (isPrime(num)) return `${num}은 소수입니다.`; 
+            
+            let n = num;
+            const factors = [];
+            let divisor = 2;
+
+            // 2로 나누기
+            while (n % divisor === 0) {
+                factors.push(divisor);
+                n /= divisor;
+            }
+
+            // 홀수 소인수로 나누기 (3부터 시작하여 2씩 증가)
+            divisor = 3;
+            while (n > 1) {
+                while (n % divisor === 0) {
+                    factors.push(divisor);
+                    n /= divisor;
+                }
+                divisor += 2;
+                // 최적화: divisor가 n의 제곱근보다 커지면, 남은 n 자체가 소수임
+                if (divisor * divisor > n && n > 1) {
+                    factors.push(n);
+                    break;
+                }
+            }
+
+            // 결과 문자열 포맷: "24 = ${2 x 2 x 2 x 3}"
+            return `${num} = ${factors.join(' x ')}`;
+        }
+
+        // --- 게임 변수 ---
+        const GRID_SIZE = 25; // 5x5 = 25개 숫자
+        const ROUND_TIME = 60; // 60초
+        const MAX_ROUND_LIMIT = 20; // 게임이 끝없이 이어지는 것을 방지하기 위한 최대 라운드 (1~2000 범위)
+        const TARGET_PRIME_COUNT = 5; // 라운드별 소수의 고정 개수
+        
+        let currentRound = 0; // 0부터 시작: 라운드 1
+        let score = 0;
+        let timeRemaining = ROUND_TIME;
+        let gameInterval;
+        let isGameRunning = false;
+        let numbersOnGrid = [];
+        let totalPrimesInGrid = 0; 
+        let correctPrimesPicked = 0; 
+
+        // --- DOM 요소 ---
+        const gridElement = document.getElementById('game-grid');
+        const scoreElement = document.getElementById('score');
+        const timerElement = document.getElementById('timer');
+        const rangeDisplayElement = document.getElementById('range-display');
+        const startButton = document.getElementById('start-button');
+        const messageElement = document.getElementById('message');
+        const primeStatusElement = document.getElementById('prime-status'); 
+
+        // --- 게임 로직 함수 ---
+
+        /**
+         * 현재 라운드에 따른 숫자 범위 정보를 반환합니다.
+         */
+        function getRoundDetails(roundIndex) {
+            // 라운드 1 (index 0)은 1~100, 라운드 2 (index 1)는 1~200 ...
+            const min = 1;
+            const max = (roundIndex + 1) * 100;
+            return { min, max };
+        }
+        
+        /**
+         * 배열을 무작위로 섞습니다. (Fisher-Yates 알고리즘)
+         * @param {Array} array 섞을 배열
+         */
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+        
+        /**
+         * 소수 찾기 현황을 업데이트합니다.
+         */
+        function updatePrimeStatus() {
+            const remaining = totalPrimesInGrid - correctPrimesPicked;
+            // 형식: (맞춘 개수) / (총 소수 개수)개<br>(남은 개수)개 남음
+            primeStatusElement.innerHTML = `${correctPrimesPicked} / ${totalPrimesInGrid}개<br>(${remaining}개 남음)`;
+        }
+
+        /**
+         * 그리드를 초기화하고 새로운 숫자를 채웁니다.
+         */
+        function generateGrid() {
+            gridElement.innerHTML = '';
+            numbersOnGrid = [];
+
+            const currentDetails = getRoundDetails(currentRound);
+            const min = currentDetails.min;
+            const max = currentDetails.max;
+            
+            // 라운드 정보 업데이트
+            rangeDisplayElement.innerHTML = `${min} ~ ${max}<br>(라운드 ${currentRound + 1})`;
+
+            // 목표 소수 개수 설정
+            const targetPrimeCount = TARGET_PRIME_COUNT;
+            const targetNonPrimeCount = GRID_SIZE - targetPrimeCount;
+            
+            const uniquePrimes = new Set();
+            const uniqueNonPrimes = new Set();
+            
+            // 1. 소수 생성
+            let attempts = 0;
+            const maxAttempts = 10000; 
+            while (uniquePrimes.size < targetPrimeCount && attempts < maxAttempts) {
+                const randomNum = Math.floor(Math.random() * (max - min + 1)) + min;
+                if (isPrime(randomNum)) {
+                    uniquePrimes.add(randomNum);
+                }
+                attempts++;
+            }
+            // 안전 장치: 충분한 소수를 찾지 못한 경우
+            if (uniquePrimes.size < targetPrimeCount) {
+                 console.error(`Error: Could not find ${targetPrimeCount} unique primes in range ${min}-${max}. Found ${uniquePrimes.size}.`);
+            }
+
+            // 2. 합성수 (비-소수) 생성
+            attempts = 0;
+            while (uniqueNonPrimes.size < targetNonPrimeCount && attempts < maxAttempts) {
+                const randomNum = Math.floor(Math.random() * (max - min + 1)) + min;
+                // 소수가 아니고, 이미 선택되지 않았으며, 1 이상인 숫자만 선택
+                if (!isPrime(randomNum) && !uniquePrimes.has(randomNum) && randomNum >= 1) {
+                    uniqueNonPrimes.add(randomNum);
+                }
+                attempts++;
+            }
+            
+            // 3. 숫자 리스트 결합 및 셔플
+            numbersOnGrid = [...Array.from(uniquePrimes), ...Array.from(uniqueNonPrimes)];
+            shuffleArray(numbersOnGrid);
+
+            // 소수 개수 초기화 (고정된 개수)
+            totalPrimesInGrid = targetPrimeCount;
+            correctPrimesPicked = 0;
+            
+            updatePrimeStatus(); 
+
+            numbersOnGrid.forEach(num => {
+                const cell = document.createElement('div');
+                cell.classList.add('cell');
+                cell.textContent = num;
+                cell.dataset.number = num; 
+                
+                // 클릭 이벤트 리스너 추가
+                cell.addEventListener('click', handleCellClick);
+                gridElement.appendChild(cell);
+            });
+        }
+
+        /**
+         * 셀 클릭 이벤트 핸들러
+         * @param {Event} event 클릭 이벤트 객체
+         */
+        function handleCellClick(event) {
+            if (!isGameRunning) return;
+
+            const cell = event.target;
+            if (cell.classList.contains('checked')) return; 
+
+            const number = parseInt(cell.dataset.number);
+
+            if (isPrime(number)) {
+                // 정답 (소수): 1점 획득
+                score += 1;
+                cell.classList.add('correct', 'checked');
+                showMessage('✅ 정답! 소수입니다. (+1점)', '#4caf50'); 
+
+                correctPrimesPicked++; 
+                updatePrimeStatus(); 
+
+                // 모든 소수를 찾았는지 확인하여 라운드 조기 종료 및 통과
+                if (correctPrimesPicked === totalPrimesInGrid) {
+                    setTimeout(() => endRound(true), 100); 
+                    return;
+                }
+
+            } else {
+                // 오답 (합성수 또는 1): 1점 감점
+                score -= 1; 
+                cell.classList.add('incorrect', 'checked');
+                
+                // 소인수분해 정보 가져오기
+                const factorization = getPrimeFactors(number);
+                
+                // 메시지에 소인수분해 정보 포함
+                showMessage(`❌ 오답입니다. (-1점) | 소인수분해: ${factorization}`, '#f44336');
+            }
+
+            scoreElement.textContent = score;
+        }
+
+        /**
+         * 타이머를 시작합니다.
+         */
+        function startTimer() {
+            clearInterval(gameInterval); 
+            timeRemaining = ROUND_TIME;
+            timerElement.textContent = timeRemaining;
+            timerElement.style.color = '#333';
+
+            gameInterval = setInterval(() => {
+                timeRemaining--;
+                timerElement.textContent = timeRemaining;
+
+                if (timeRemaining <= 10) {
+                    timerElement.style.color = '#f44336'; 
+                }
+
+                if (timeRemaining <= 0) {
+                    endRound(false); // 시간 초과로 종료 (실패) 
+                }
+            }, 1000);
+        }
+
+        /**
+         * 라운드를 시작합니다.
+         */
+        function startRound() {
+            isGameRunning = true;
+            messageElement.textContent = '';
+            startButton.textContent = `라운드 ${currentRound + 1} 진행 중...`;
+            startButton.disabled = true;
+
+            generateGrid();
+            startTimer();
+        }
+
+        /**
+         * 라운드를 종료하고 다음 라운드를 준비하거나 게임을 종료합니다.
+         * @param {boolean} earlyCompletion 소수를 모두 찾아 일찍 종료되었는지 여부
+         */
+        function endRound(earlyCompletion = false) {
+            isGameRunning = false;
+            clearInterval(gameInterval);
+            
+            const totalPrimes = totalPrimesInGrid; 
+            const correctPicks = correctPrimesPicked; 
+            const roundNumber = currentRound + 1; // 1부터 시작하는 현재 라운드 번호
+
+            // 모든 셀 클릭 비활성화 
+            document.querySelectorAll('.cell').forEach(cell => {
+                cell.classList.add('checked');
+            });
+
+            if (earlyCompletion) {
+                // 라운드 통과 조건 충족
+                
+                // 라운드 보너스 점수 (N라운드 통과 시 +N점)
+                const bonusScore = roundNumber;
+                score += bonusScore;
+                scoreElement.textContent = score; // 점수 업데이트
+
+                currentRound++; // 다음 라운드로 진행
+                
+                if (currentRound < MAX_ROUND_LIMIT) {
+                    // 다음 라운드 정보 계산
+                    const nextDetails = getRoundDetails(currentRound);
+                    const message = `🎉 라운드 ${roundNumber} 성공! (+${bonusScore}점 보너스!) 다음 라운드 (${currentRound + 1}) 범위는 1~${nextDetails.max}입니다.`;
+                    
+                    showMessage(message, '#4caf50'); // 초록색 (성공)
+                    
+                    startButton.textContent = `다음 라운드 (${currentRound + 1}) 시작`;
+                    startButton.disabled = false;
+                } else {
+                    // 최대 라운드 도달
+                    endGame(true);
+                }
+            } else {
+                // 라운드 통과 조건 미충족 (시간 초과 또는 미달)
+                const message = `❌ 라운드 ${roundNumber} 실패! 제한 시간 내에 소수를 ${totalPrimes}개 중 ${correctPicks}개만 찾았습니다.`;
+                showMessage(message, '#f44336'); // 빨간색 (실패)
+                
+                // 게임 전체 종료 및 리셋
+                endGame(false);
+            }
+        }
+        
+        /**
+         * 전체 게임을 종료하고 최종 결과를 표시합니다.
+         * @param {boolean} isSuccess 최대 라운드 도달로 인한 종료 여부
+         */
+        function endGame(isSuccess = true) {
+            isGameRunning = false;
+            clearInterval(gameInterval);
+            
+            const finalScore = score;
+            
+            let finalMessage = `게임 종료! 최종 점수: ${finalScore}점`;
+            if (isSuccess) {
+                // 최대 라운드에 도달하여 종료된 경우
+                finalMessage = `⭐ 축하합니다! 최대 라운드(${MAX_ROUND_LIMIT})까지 완료했습니다! 최종 점수: ${finalScore}점`;
+                messageElement.style.color = '#ff9800'; // 주황색
+            } else {
+                // 라운드 실패로 종료된 경우
+                 messageElement.style.color = '#e91e63'; // 진한 분홍/빨강
+            }
+
+            messageElement.textContent = finalMessage;
+
+            startButton.textContent = '게임 재시작';
+            startButton.disabled = false;
+            
+            // 상태 초기화: 최종 점수 표시 후, 다음 게임을 위해 리셋
+            currentRound = 0; 
+            score = 0;
+            scoreElement.textContent = 0;
+            generateGrid(); // 그리드 초기화 (라운드 1 준비)
+        }
+
+        /**
+         * 사용자에게 메시지를 짧게 표시합니다.
+         * @param {string} text 표시할 메시지
+         * @param {string} color 메시지 색상
+         */
+        function showMessage(text, color) {
+            messageElement.textContent = text;
+            messageElement.style.color = color;
+        }
+
+        // --- 초기화 및 이벤트 리스너 등록 ---
+        startButton.addEventListener('click', () => {
+            if (!isGameRunning) {
+                // 새 게임 시작 시 (currentRound === 0)에만 점수 초기화
+                if (currentRound === 0) {
+                    score = 0;
+                    scoreElement.textContent = score;
+                }
+                startRound();
+            }
+        });
+
+        // 초기 화면 설정
+        window.onload = function() {
+            generateGrid(); 
+            timerElement.textContent = ROUND_TIME;
+            scoreElement.textContent = score;
+        };
+    </script>
+</body>
+</html>
